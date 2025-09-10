@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Your Cart{% endblock %}
+
+{% block content %}
+{% include 'includes/navbar.html' %}
+
+<h2>Your Cart</h2>
+
+<!-- ✅ CSRF token (hidden) -->
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Book</th>
+            <th>Price</th>
+            <th>Quantity</th>
+            <th>Total</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in cart %}
+        <tr id="cart-item-{{ item.id }}">
+            <td>{{ item.title }}</td>
+            <td>₹{{ item.price }}</td>
+            <td>
+                <button class="btn btn-secondary btn-sm" onclick="updateCartItem({{ item.id }}, 'decrease')">-</button>
+                <span class="quantity">{{ item.quantity }}</span>
+                <button class="btn btn-secondary btn-sm" onclick="updateCartItem({{ item.id }}, 'increase')">+</button>
+            </td>
+            <td class="total">₹{{ item.total }}</td>
+            <td>
+                <button class="btn btn-danger btn-sm" onclick="updateCartItem({{ item.id }}, 'remove')">Remove</button>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="5" class="text-center text-muted">Your cart is empty.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<p><strong>Total: ₹<span id="total">{{ total }}</span></strong></p>
+
+{% if cart %}
+    <a href="{% url 'checkout' %}" class="btn btn-primary">Check Out</a>
+{% endif %}
+
+<!-- ✅ Back button -->
+<button class="btn btn-secondary" onclick="window.history.back()">Back</button>
+
+<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    // ✅ Grab CSRF token once from hidden input
+    const csrfToken = $("input[name=csrfmiddlewaretoken]").val();
+
+    // Update cart item
+    function updateCartItem(itemId, action) {
+        $.ajax({
+            url: `/cart/update/${itemId}/`,
+            method: "POST",
+            data: {
+                csrfmiddlewaretoken: csrfToken,
+                action: action
+            },
+            success: function (response) {
+                if (response.removed) {
+                    $("#cart-item-" + itemId).remove();
+                } else {
+                    const row = $("#cart-item-" + itemId);
+                    row.find(".quantity").text(response.quantity);
+                    row.find(".total").text("₹" + response.total_item.toFixed(2));
+                }
+
+                if (!isNaN(response.total)) {
+                    $("#total").text(response.total.toFixed(2));
+                }
+            },
+            error: function (xhr) {
+                alert(xhr.responseJSON?.error || "Failed to update cart.");
+            }
+        });
+    }
+
+    // Proceed to payment
+    function proceedToPayment() {
+        $.ajax({
+            url: "/cart/checkout/",
+            method: "GET",
+            success: function (response) {
+                if (response.message) {
+                    alert(response.message);
+                    window.location.href = "/";
+                }
+            },
+            error: function (xhr) {
+                alert(xhr.responseJSON?.error || "Failed to process payment.");
+            }
+        });
+    }
+</script>
+{% endblock %}
+
